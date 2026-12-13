@@ -172,6 +172,8 @@ Instagram blockt Abrufe ohne Anmeldung manchmal. Dann antwortet der Agent im Thr
 
 **Nachträglich ergänzen:** Im Thread unter dem Vorschlag kannst du Änderungen schreiben, auch Fotos anhängen (z. B. die Nährwerttabelle). Solange der Vorschlag offen ist, wird der Entwurf angepasst. Ist er schon übernommen, entsteht im selben Thread ein neuer Verbesserungsvorschlag für das fertige Rezept, den du wieder übernimmst oder verwirfst.
 
+**Alkohol:** Enthält ein Rezept Alkohol (Wein, Bier, Rum, Likör …), bekommt es das Schlagwort „Alkohol“, und der Vorschlag zeigt den Knopf **🍷 Alkoholfrei zubereiten**. Der Agent ersetzt die Zutaten dann durch alkoholfreie Alternativen und schreibt die Originalzutat als Notiz dazu („statt 200 ml Rotwein“). Du kannst die Überarbeitung wie jede andere im Thread weiter anpassen.
+
 **Text einfügen:** Längerer Text ohne Link (ab etwa 80 Zeichen oder 3 Zeilen), z. B. eine kopierte Bildunterschrift, wird ebenfalls als Rezept angelegt.
 
 ## Zugangsdaten
