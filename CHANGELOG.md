@@ -8,6 +8,10 @@ Jeder Abschnitt ist eine Version (Zeitpunkt des Merges auf `main`, deutsche Zeit
 
 _Kommt mit dem nächsten Merge auf `main`. Sobald das Image gebaut ist, ersetzt GitHub Actions diese Überschrift durch die Version und den Image-Tag._
 
+_Noch nichts._
+
+## 2026-12-13 18-46 · [PR #25](https://github.com/SebastianInTheWild/Rezept-Agent/pull/25) · Image-Tag `2026-12-13_18-46`
+
 ### Neu
 - **Änderungsprotokoll bei Updates:** Nach einem Update meldet die Slack-Brücke zusätzlich in einem Abschnitt „Neu in dieser Version“, was sich geändert hat – je Änderung Titel und erster Satz (✨ Neu, 🔧 Geändert, 🐛 Behoben), höchstens 8, mit Link zum ganzen Changelog. Wurden mehrere Versionen übersprungen, stehen alle neueren Änderungen dabei. Bei einem reinen Neustart ohne neue Version kommt kein Protokoll. Das `CHANGELOG.md` liegt dafür im Image. Abschalten: `CHANGELOG_MELDUNG=aus`.
 
