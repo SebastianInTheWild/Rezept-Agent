@@ -167,6 +167,8 @@ Einen Link zu einem **Instagram-Reel** oder **YouTube-Short** (auch TikTok und n
 
 Instagram blockt Abrufe ohne Anmeldung manchmal. Dann antwortet der Agent im Thread und bittet um die Bildunterschrift als Text oder einen Screenshot. Wird das häufig, hilft eine Cookie-Datei eines (am besten zweiten) Instagram-Kontos: `VIDEO_COOKIES=/data/daten/cookies.txt` (Netscape-Format, z. B. mit einer Browser-Erweiterung „Get cookies.txt“ exportiert). Automatisches Abrufen ist bei Instagram nicht erlaubt; das Konto kann gesperrt werden.
 
+**Großpackung fotografieren:** Ein Foto von der Rückseite einer Großpackung (Dessert-, Back- oder Soßenpulver) mit Zubereitung und Mengentabelle in den Rezept-Kanal schicken. Der Agent rechnet die kleinste Spalte der Tabelle auf 4 Portionen um (z. B. 800 g für 30 Portionen → 105 g Pulver, 65 ml Wasser, 65 ml Sahne) und legt daraus ein Rezept an. Andere Menge? Im Thread schreiben („für 8 Portionen“).
+
 **Text einfügen:** Längerer Text ohne Link (ab etwa 80 Zeichen oder 3 Zeilen), z. B. eine kopierte Bildunterschrift, wird ebenfalls als Rezept angelegt.
 
 ## Zugangsdaten
