@@ -8,6 +8,10 @@ Jeder Abschnitt ist eine Version (Zeitpunkt des Merges auf `main`, deutsche Zeit
 
 _Kommt mit dem nächsten Merge auf `main`. Sobald das Image gebaut ist, ersetzt GitHub Actions diese Überschrift durch die Version und den Image-Tag._
 
+_Noch nichts._
+
+## 2026-12-13 18-03 · [PR #23](https://github.com/SebastianInTheWild/Rezept-Agent/pull/23) · Image-Tag `2026-12-13_18-03`
+
 ### Neu
 - **Alkohol erkennen und alkoholfrei zubereiten:** Enthält ein Rezept alkoholische Zutaten (Wein, Bier, Sekt, Rum, Likör, Weinbrand, Sherry … – Weinessig, Weintrauben, Malzbier und Rum-Aroma zählen nicht), setzt das Werkzeug das Schlagwort **„Alkohol“** (englisch „Alcohol“) und zeigt im Vorschlag, welche Zutaten gemeint sind. Dazu gibt es den Knopf **🍷 Alkoholfrei zubereiten**: Der Agent ersetzt jede alkoholische Zutat durch eine passende alkoholfreie Alternative (Menge und Schritte angepasst), die Originalzutat steht als Notiz bei der Ersatzzutat („statt 200 ml Rotwein“). Die neue Fassung kommt als Überarbeitung in denselben Thread, das Schlagwort fällt weg, wenn kein Alkohol mehr enthalten ist. Die Erkennung läuft über die Zutaten selbst, nicht über den Agenten; sie gilt auch für Verbesserungsvorschläge der Qualitätsprüfung.
 
