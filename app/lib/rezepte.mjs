@@ -650,6 +650,7 @@ export async function propose() {
   } catch (e) {
     return { ok: false, errors: [`entwurf.json ist kein gültiges JSON: ${e.message}`] };
   }
+  if (job?.kind === "improve") d.original_id = job.recipe; // Ergänzung im Thread: immer eine Verbesserung des übernommenen Rezepts
   const ctx = await context();
   const { errors, warnings } = validate(d, ctx);
   if (errors.length) return { ok: false, errors };
@@ -689,7 +690,7 @@ export async function propose() {
     if (d.nutrition) payload.properties = await nutritionProperties(d.nutrition);
     const draft = await api("POST", "/api/recipe/", payload);
     const id = `p${Date.now().toString(36)}`;
-    const single = kind === "quality" && singles(store).some((x) => x.id === d.original_id);
+    const single = kind === "quality" && (job?.kind === "improve" || singles(store).some((x) => x.id === d.original_id));
     p = store.proposals[id] = { id, kind, draft_id: draft.id, original_id: kind === "quality" ? d.original_id : null, name: d.name.trim(), status: "open", created: new Date().toISOString(), by: job?.user || "agent", ...(single ? { single: true } : {}) };
     // Gibt es das Rezept schon? Dann im Vorschlag zeigen, mit Knopf „Als Verbesserung für …“
     if (kind === "import") {
@@ -748,7 +749,7 @@ export async function propose() {
   const dif = before ? diff(before, d) : null;
   const msg = proposalMessage(p, d, { kind, warnings, dif });
   if (slackReady() && CHANNEL()) {
-    const thread = kind === "quality" ? undefined : p.slack?.thread_ts || job?.ts;
+    const thread = kind === "quality" ? (job?.kind === "improve" ? job.thread_ts : undefined) : p.slack?.thread_ts || job?.ts;
     const channel = p.slack?.channel || job?.channel || CHANNEL();
     const r = await post(channel, msg.text, msg.blocks, thread);
     p.slack = { channel, thread_ts: thread || r.ts, last_ts: r.ts };
@@ -1044,5 +1045,9 @@ export function cleanup() {
 }
 
 export const slackMatches = (s, ts) => Boolean(s && (s.thread_ts === ts || s.last_ts === ts || s.old_ts?.includes(ts)));
-export const proposalByThread = (ts) => Object.values(loadStore().proposals).find((p) => slackMatches(p.slack, ts));
+/** Vorschlag zu einem Thread; sind es mehrere (Ergänzung nach dem Übernehmen), zählt der offene, sonst der neueste */
+export const proposalByThread = (ts) => {
+  const all = Object.values(loadStore().proposals).filter((p) => slackMatches(p.slack, ts));
+  return all.find((p) => p.status === "open") || all.sort((a, b) => String(b.created).localeCompare(String(a.created)))[0];
+};
 export { SERVINGS_TEXT };
