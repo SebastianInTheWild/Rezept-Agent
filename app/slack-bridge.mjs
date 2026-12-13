@@ -19,7 +19,7 @@ import { usageMessage } from "./lib/google-nutzung.mjs";
 import { release, versionText, commitUrl } from "./lib/version.mjs";
 import { L, locale, recipes as rezepte, cmd, canonicalCommand } from "./lib/i18n.mjs";
 import { planByThread, openPlans, resendPlan, applyPlan, rejectPlan, findByIngredients, servingsDefault, MAX_DAYS } from "./lib/wochenplan.mjs";
-import { REZEPTE, CHANNEL, proposalByThread, applyProposal, rejectProposal, regenerateDraftImage, resendProposal, loadStore, cleanup, stats, statsMessage, pending, perDay, setPerDay, addToday, addSingle, openProposalFor, openProposals, findRecipes, recipesWithoutImage, postWithoutImage, generateRecipeImage, noImageMessage, allRecipeIds, resolveRecipe, reconcileAiImages, proposalAsImprovement } from "./lib/rezepte.mjs";
+import { REZEPTE, CHANNEL, proposalByThread, applyProposal, rejectProposal, regenerateDraftImage, resendProposal, loadStore, cleanup, stats, statsMessage, pending, perDay, setPerDay, addToday, addSingle, openProposalFor, openProposals, findRecipes, recipesWithoutImage, postWithoutImage, recipesWithEstimatedNutrition, postNutritionRequests, recipeByNutritionThread, generateRecipeImage, noImageMessage, allRecipeIds, resolveRecipe, reconcileAiImages, proposalAsImprovement } from "./lib/rezepte.mjs";
 import { answerCook, askCooked, COOK_ID, COOK_DEFAULT } from "./lib/kochen.mjs";
 import { sendDigest, DIGEST_ID, DIGEST_DEFAULT } from "./lib/rueckblick.mjs";
 import { warnTokens, TOKEN_CHECK_ID, TOKEN_CHECK_DEFAULT } from "./lib/status.mjs";
@@ -65,6 +65,14 @@ async function onEvent(e) {
   // Antwort in einem Thread: Änderungswunsch zu einem Vorschlag
   if (e.thread_ts && e.thread_ts !== e.ts) {
     const p = proposalByThread(e.thread_ts);
+    // Antwort auf eine Nachricht aus /naehrwerte-offen: Foto oder Werte → Verbesserungsvorschlag für das Rezept
+    const nutritionRecipe = !p && recipeByNutritionThread(e.thread_ts);
+    if (nutritionRecipe) {
+      const images = await saveImages(e);
+      if (!plain(text) && !images.length) return;
+      if (openProposalFor(nutritionRecipe)) return post(e.channel, L("Für dieses Rezept gibt es schon einen offenen Vorschlag – bitte erst den entscheiden.", "There is already an open proposal for this recipe – please decide that one first."), undefined, e.thread_ts);
+      return enqueue({ kind: "improve", recipe: nutritionRecipe, text: plain(text) || L("Nährwerte von der Packung", "Nutrition values from the package"), images, channel: e.channel, ts: e.ts, thread_ts: e.thread_ts, user: e.user });
+    }
     if (!p) {
       // Antwort auf einen Wochenplan: Plan überarbeiten
       const plan = planByThread(e.thread_ts);
@@ -465,6 +473,7 @@ const COMMANDS = () => [
   ["/offen", L("[neu]", "[resend]"), L("Vorschläge, die auf deine Entscheidung warten – mit Link; mit `neu` werden alle noch einmal mit den aktuellen Knöpfen in den Kanal geschickt", "Proposals waiting for your decision – with link; with `resend` they are all posted to the channel again with the current buttons")],
   ["/rezept", L("<Name>", "<name>"), L("Rezept in Tandoor suchen, mit Status", "Search a recipe in Tandoor, with status")],
   ["/ohne-bild", L("[Anzahl | Name]", "[count | name]"), L("Rezepte ohne Bild als einzelne Nachrichten im Kanal, mit Knopf für ein KI-Foto (Standard 5)", "Recipes without a picture as single messages in the channel, with a button for an AI photo (default 5)")],
+  ["/naehrwerte-offen", L("[Anzahl | Name]", "[count | name]"), L("Rezepte mit geschätzten Nährwerten als einzelne Nachrichten – antworte im Thread mit einem Foto der Nährwerttabelle (Standard 5)", "Recipes with estimated nutrition as single messages – reply in the thread with a photo of the nutrition table (default 5)")],
   ["/bild-neu", L("<Name | ID>[: Wunsch]", "<name | ID>[: request]"), L("Neues KI-Bild mit Google für ein Rezept (ersetzt das alte, das vorher gesichert wird); nach einem Doppelpunkt optional, was anders sein soll, z. B. `/bild-neu Lasagne: mehr Käse, von oben`", "New AI picture from Google for one recipe (replaces the old one, which is backed up first); optionally after a colon what should be different, e.g. `/new-image lasagna: more cheese, from above`")],
   ["/bild-alle", "", L("Alle Rezeptbilder mit Google neu erzeugen – mit doppelter Rückfrage, läuft im Hintergrund", "Recreate all recipe pictures with Google – asks twice, runs in the background")],
   ["/pruefen", L("[Anzahl]", "[count]"), L("Qualitätsprüfung jetzt starten (mit Anzahl: heute so viele Rezepte zusätzlich zum Tageswert)", "Start the quality check now (with a count: that many recipes on top of today's amount)")],
@@ -560,6 +569,26 @@ const commands = {
     return [
       L(`🖼️ *${rezepte(r.total)} ohne Bild*${name ? ` zu „${esc(name)}“` : ""} – ${shown.length === 1 ? "eins steht" : `${shown.length} stehen`} jetzt als eigene Nachricht im Kanal.`, `🖼️ *${rezepte(r.total)} without a picture*${name ? ` for “${esc(name)}”` : ""} – ${shown.length === 1 ? "one is" : `${shown.length} are`} now in the channel as separate messages.`),
       rest ? (name ? L(`Noch ${rest} weitere – bitte genauer suchen.`, `${rest} more – please search more specifically.`) : L(`Noch ${rest} weitere: \`/ohne-bild ${Math.min(rest, NO_IMAGE_MAX)}\``, `${rest} more: \`/no-image ${Math.min(rest, NO_IMAGE_MAX)}\``)) : "",
+      r.shown_recently ? L(`${r.shown_recently} davon wurden in den letzten 7 Tagen schon gezeigt und kommen nicht nochmal.`, `${r.shown_recently} of them were already shown in the last 7 days and won't be repeated.`) : "",
+    ].filter(Boolean).join("\n");
+  },
+
+  "/naehrwerte-offen": async (c) => {
+    if (!inChannel(c)) return notInChannel();
+    const arg = c.text.trim();
+    const count = /^\d+$/.test(arg) ? Number(arg) : arg ? NO_IMAGE_MAX : 5;
+    if (count < 1 || count > NO_IMAGE_MAX) return L(`Bitte eine Anzahl von 1 bis ${NO_IMAGE_MAX} angeben, z. B. \`/naehrwerte-offen 5\`.`, `Please give a count from 1 to ${NO_IMAGE_MAX}, e.g. \`/nutrition-open 5\`.`);
+    const name = /^\d+$/.test(arg) ? "" : arg;
+    const r = await recipesWithEstimatedNutrition(name);
+    if (!r.total) return name ? L(`Kein Rezept mit geschätzten Nährwerten zu „${esc(name)}“ gefunden.`, `No recipe with estimated nutrition found for “${esc(name)}”.`) : L("🎉 Bei allen Rezepten stehen echte Nährwerte.", "🎉 All recipes have real nutrition values.");
+    if (!r.list.length) return L(`🥗 ${rezepte(r.total)} mit geschätzten Nährwerten – alle wurden in den letzten 7 Tagen schon gezeigt. Gezielt suchen: \`/naehrwerte-offen <Name>\``, `🥗 ${rezepte(r.total)} with estimated nutrition – all were already shown in the last 7 days. Search specifically: \`/nutrition-open <name>\``);
+    const shown = r.list.slice(0, count);
+    await postNutritionRequests(shown, c.channel_id);
+    log(`/naehrwerte-offen ${arg} von ${c.user_id} → ${shown.length} Nachrichten`);
+    const rest = r.list.length - shown.length;
+    return [
+      L(`🥗 *${rezepte(r.total)} mit geschätzten Nährwerten*${name ? ` zu „${esc(name)}“` : ""} – ${shown.length === 1 ? "eins steht" : `${shown.length} stehen`} jetzt als eigene Nachricht im Kanal. Antworte dort im Thread mit einem Foto der Nährwerttabelle.`, `🥗 *${rezepte(r.total)} with estimated nutrition*${name ? ` for “${esc(name)}”` : ""} – ${shown.length === 1 ? "one is" : `${shown.length} are`} now in the channel as separate messages. Reply in the thread with a photo of the nutrition table.`),
+      rest ? (name ? L(`Noch ${rest} weitere – bitte genauer suchen.`, `${rest} more – please search more specifically.`) : L(`Noch ${rest} weitere: \`/naehrwerte-offen ${Math.min(rest, NO_IMAGE_MAX)}\``, `${rest} more: \`/nutrition-open ${Math.min(rest, NO_IMAGE_MAX)}\``)) : "",
       r.shown_recently ? L(`${r.shown_recently} davon wurden in den letzten 7 Tagen schon gezeigt und kommen nicht nochmal.`, `${r.shown_recently} of them were already shown in the last 7 days and won't be repeated.`) : "",
     ].filter(Boolean).join("\n");
   },
@@ -708,7 +737,7 @@ async function onCommand(c) {
   if (!run) return respond(c.response_url, L(`Unbekannter Befehl ${c.command}. \`/hilfe\` zeigt alle Befehle.`, `Unknown command ${c.command}. \`/help\` shows all commands.`));
   const text = await run({ ...c, command: name, text: c.text || "" }).catch((e) => `⚠️ ${e.message}`);
   await respond(c.response_url, text);
-  if (!["/pro-tag", "/pruefen", "/pruefen-rezept", "/ohne-bild"].includes(name)) log(`${c.command} von ${c.user_id}`);
+  if (!["/pro-tag", "/pruefen", "/pruefen-rezept", "/ohne-bild", "/naehrwerte-offen"].includes(name)) log(`${c.command} von ${c.user_id}`);
 }
 
 // ---------- Verpasste Nachrichten und Selbstheilung (lib/verpasst.mjs) ----------

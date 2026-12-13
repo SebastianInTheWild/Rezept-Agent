@@ -16,6 +16,7 @@ export const COMMAND_NAMES = {
   "/offen": "/open",
   "/rezept": "/recipe",
   "/ohne-bild": "/no-image",
+  "/naehrwerte-offen": "/nutrition-open",
   "/bild-neu": "/new-image",
   "/bild-alle": "/all-images",
   "/pruefen": "/check",
