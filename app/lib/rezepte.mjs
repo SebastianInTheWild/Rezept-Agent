@@ -1014,9 +1014,32 @@ export async function resendSlack(item, msg, channel = item.slack?.channel || CH
   return r.ts;
 }
 
-/** Offenen Vorschlag neu schicken – Nachricht wird aus Entwurf (und Original) neu gebaut */
+/** true, wenn der Entwurf des Vorschlags in Tandoor nicht mehr existiert (gelöscht). Andere Fehler (Netz …) werden weitergegeben. */
+async function draftGone(p) {
+  try {
+    await getRecipe(p.draft_id);
+    return false;
+  } catch (e) {
+    if (/→ 404/.test(e.message)) return true;
+    throw e;
+  }
+}
+/** Für Slack: Antwort im Thread auf einen offenen Vorschlag, dessen Entwurf fehlt */
+export const draftMissing = async (id) => {
+  const p = loadStore().proposals[id];
+  return p ? draftGone(p) : false;
+};
+export const draftGoneText = () => L("Der Entwurf wurde in Tandoor gelöscht, deshalb lässt sich dieser Vorschlag nicht mehr ändern oder übernehmen. Bitte „Verwerfen“ drücken – danach kannst du das Rezept mit `/pruefen-rezept` neu prüfen lassen oder den Link noch einmal schicken.", "The draft was deleted in Tandoor, so this proposal can no longer be changed or applied. Please press “Discard” – afterwards you can have the recipe checked again with `/check-recipe` or send the link again.");
+
+/** Offenen Vorschlag neu schicken – Nachricht wird aus Entwurf (und Original) neu gebaut. Fehlt der Entwurf, wird der Vorschlag geschlossen. */
 export async function resendProposal(id) {
   const { store, p } = openProposal(id);
+  if (await draftGone(p)) {
+    dropImage(p);
+    Object.assign(p, { status: "rejected", gone: true, decided_by: "system", decided: new Date().toISOString() });
+    saveStore(store);
+    return { ok: true, closed: true, name: p.name };
+  }
   const d = simplify(await getRecipe(p.draft_id));
   d.name = p.name;
   d.changes = p.changes?.length ? p.changes : [L("Details stehen im Entwurf (Vorschlag von vor der Neu-Senden-Funktion)", "Details are in the draft (proposal from before the resend feature)")];
@@ -1048,6 +1071,7 @@ async function deleteDraft(p) {
 
 export async function applyProposal(id, user) {
   const { store, p } = openProposal(id);
+  if (await draftGone(p)) throw new Error(draftGoneText());
   const draft = await getRecipe(p.draft_id);
   const keywords = uniq([...kwNames(draft).filter((k) => !STATUS_KW.includes(k)), KW.checked]).map((name) => ({ name }));
   let target;
