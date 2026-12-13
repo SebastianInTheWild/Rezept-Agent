@@ -8,6 +8,10 @@ Jeder Abschnitt ist eine Version (Zeitpunkt des Merges auf `main`, deutsche Zeit
 
 _Kommt mit dem nächsten Merge auf `main`. Sobald das Image gebaut ist, ersetzt GitHub Actions diese Überschrift durch die Version und den Image-Tag._
 
+_Noch nichts._
+
+## 2026-12-13 19-58 · [PR #26](https://github.com/SebastianInTheWild/Rezept-Agent/pull/26) · Image-Tag `2026-12-13_19-58`
+
 ### Behoben
 - **Vorschläge, deren Entwurf in Tandoor gelöscht wurde:** Wird ein Entwurf (⏳ Entwurf: …) in Tandoor von Hand gelöscht, blieb der Vorschlag in Slack und unter `/offen` für immer „offen“, und Übernehmen, Änderungswünsche im Thread und „Neu schicken“ liefen ins Leere. Jetzt sagt der Agent klar, dass der Entwurf fehlt und dass „Verwerfen“ geht (danach `/pruefen-rezept <Name>`). Eine Antwort im Thread erklärt es ebenfalls, und `/offen neu` schließt solche Vorschläge von selbst und nennt sie.
 
