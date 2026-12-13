@@ -8,6 +8,10 @@ Jeder Abschnitt ist eine Version (Zeitpunkt des Merges auf `main`, deutsche Zeit
 
 _Kommt mit dem nächsten Merge auf `main`. Sobald das Image gebaut ist, ersetzt GitHub Actions diese Überschrift durch die Version und den Image-Tag._
 
+_Noch nichts._
+
+## 2026-12-13 18-07 · [PR #24](https://github.com/SebastianInTheWild/Rezept-Agent/pull/24) · Image-Tag `2026-12-13_18-07`
+
 ### Geändert
 - **Ein Thread je Rezept:** Der Vorschlag für ein neues Rezept erscheint jetzt als eigene Nachricht im Kanal, mit dem Rezeptnamen als Überschrift – ihr Thread gehört dem Rezept (Änderungswünsche, Ergänzungen, Überarbeitungen). Unter deiner Nachricht mit dem Link oder Foto steht nur noch ein Verweis „📥 Rezeptname → zum Vorschlag“. Mehrere Links hintereinander lassen sich so auseinanderhalten. Antworten unter deiner ursprünglichen Nachricht gehören weiter zum Vorschlag.
 
