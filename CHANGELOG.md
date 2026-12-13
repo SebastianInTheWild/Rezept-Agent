@@ -8,7 +8,8 @@ Jeder Abschnitt ist eine Version (Zeitpunkt des Merges auf `main`, deutsche Zeit
 
 _Kommt mit dem nächsten Merge auf `main`. Sobald das Image gebaut ist, ersetzt GitHub Actions diese Überschrift durch die Version und den Image-Tag._
 
-_Noch nichts._
+### Neu
+- **Großpackungen mit Mengentabelle:** Ein Foto von der Rückseite einer Großpackung (Dessertpulver, Backmischung, Soßenpulver …) mit Zubereitung und Mengentabelle wird zum Rezept für zu Hause. Der Agent nimmt die kleinste Spalte der Tabelle (z. B. 800 g für 30 Portionen), rechnet alle Zeilen mit demselben Faktor auf 4 Portionen um (g und ml auf 5 gerundet), macht das Pulver zu einer Zutat (ohne die Zutatenliste der Packung), liest die Zubereitung nur in einer der Sprachen und trägt Kühl- und Schlagzeiten ein. Mehrere Fotos (Rückseite, Nährwerte) gehören zu einem Rezept; Nährwerte der Packung werden auf eine Portion umgerechnet. Faktor und Rundung stehen in den Änderungen des Vorschlags.
 
 ## 2026-11-10 20-37 · [PR #18](https://github.com/SebastianInTheWild/Rezept-Agent/pull/18) · Image-Tag `2026-11-10_20-37`
 
