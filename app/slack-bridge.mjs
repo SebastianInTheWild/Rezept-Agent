@@ -17,6 +17,7 @@ import { syncManifest, manifestSyncReady } from "./lib/manifest.mjs";
 import { neurons, neuronsText, googleReady, googleModel, googlePrice, cleanWish } from "./lib/bild.mjs";
 import { usageMessage } from "./lib/google-nutzung.mjs";
 import { release, versionText, commitUrl } from "./lib/version.mjs";
+import { readChangelog, entriesSince, changelogText } from "./lib/changelog.mjs";
 import { L, locale, recipes as rezepte, cmd, canonicalCommand } from "./lib/i18n.mjs";
 import { planByThread, openPlans, resendPlan, applyPlan, rejectPlan, findByIngredients, servingsDefault, MAX_DAYS } from "./lib/wochenplan.mjs";
 import { REZEPTE, CHANNEL, proposalByThread, applyProposal, rejectProposal, regenerateDraftImage, resendProposal, loadStore, cleanup, stats, statsMessage, pending, perDay, setPerDay, addToday, addSingle, openProposalFor, openProposals, findRecipes, recipesWithoutImage, postWithoutImage, recipesWithEstimatedNutrition, postNutritionRequests, recipeByNutritionThread, generateRecipeImage, noImageMessage, allRecipeIds, resolveRecipe, reconcileAiImages, proposalAsImprovement } from "./lib/rezepte.mjs";
@@ -893,7 +894,11 @@ async function announceStart() {
   const healed = healedBefore(REZEPTE);
   const healNote = healed && Date.now() - Date.parse(healed.at) < 30 * 60_000 ? L(`Selbstheilung: Slack war ${healed.down_min} min nicht erreichbar`, `self-healing: Slack was unreachable for ${healed.down_min} min`) : "";
   const text = [L("✅ *Rezept-Helfer läuft wieder*", "✅ *Recipe helper is running again*"), kind, healNote, built ? L(`Image vom ${built}`, `image built ${built}`) : ""].filter(Boolean).join(" · ");
-  await post(CHANNEL(), text).then(() => log(`Neustart gemeldet (${short}${before && before !== version ? `, vorher ${before.slice(0, 7)}` : ""})`), (e) => log(`Neustart-Meldung fehlgeschlagen: ${e.message}`));
+  // Bei einem Update: kurzes Änderungsprotokoll der neuen Version(en). Abschalten: CHANGELOG_MELDUNG=aus.
+  const updated = Boolean(before && before !== version);
+  const changes = updated && !/^(aus|off|nein|0)$/i.test((process.env.CHANGELOG_MELDUNG || "").trim()) ? changelogText(entriesSince(readChangelog(), prev?.release)) : "";
+  const blocks = changes ? [{ type: "section", text: { type: "mrkdwn", text } }, { type: "section", text: { type: "mrkdwn", text: `*${L("Neu in dieser Version", "New in this version")}*\n${changes}` } }] : undefined;
+  await post(CHANNEL(), text, blocks).then(() => log(`Neustart gemeldet (${short}${before && before !== version ? `, vorher ${before.slice(0, 7)}` : ""})`), (e) => log(`Neustart-Meldung fehlgeschlagen: ${e.message}`));
 }
 announceStart();
 

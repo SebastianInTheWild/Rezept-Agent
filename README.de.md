@@ -176,6 +176,8 @@ Instagram blockt Abrufe ohne Anmeldung manchmal. Dann antwortet der Agent im Thr
 
 **Ein Thread je Rezept:** Zu jedem neuen Rezept postet der Agent den Vorschlag als eigene Nachricht im Kanal; der Rezeptname steht in der Überschrift, und im Thread darunter läuft alles weitere (Änderungswünsche, Fotos, Überarbeitungen). Unter deiner eigenen Nachricht (Link, Foto …) steht nur ein Verweis auf den Vorschlag.
 
+**Änderungsprotokoll bei Updates:** Die Meldung nach einem Update („⬆️ Update von … auf …“) enthält einen Abschnitt „Neu in dieser Version“ mit den wichtigsten Änderungen aus dem [CHANGELOG](CHANGELOG.md). Abschalten mit `CHANGELOG_MELDUNG=aus`; die Neustart-Meldung selbst mit `NEUSTART_MELDUNG=aus`.
+
 **Text einfügen:** Längerer Text ohne Link (ab etwa 80 Zeichen oder 3 Zeilen), z. B. eine kopierte Bildunterschrift, wird ebenfalls als Rezept angelegt.
 
 ## Zugangsdaten

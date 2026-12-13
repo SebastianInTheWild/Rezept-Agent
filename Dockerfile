@@ -31,6 +31,8 @@ ENV APP_VERSION=$APP_VERSION \
 COPY app/ /app/
 COPY agents/ /agents/
 COPY slack-app-manifest.yml /slack-app-manifest.yml
+# Änderungsprotokoll für die Update-Meldung in Slack (zum Bauzeitpunkt steht die neue Version unter „Unveröffentlicht“)
+COPY CHANGELOG.md /CHANGELOG.md
 RUN mkdir -p /data && chown node:node /data
 
 USER node
