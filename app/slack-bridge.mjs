@@ -285,6 +285,22 @@ async function onDraftImage(payload, id, user, wish = "") {
   }
 }
 
+// Knopf „🍷 Alkoholfrei zubereiten“: Änderungswunsch an den offenen Entwurf (wie eine Antwort im Thread)
+const ALCOHOL_FREE_REQUEST = () =>
+  L(
+    "Bitte alkoholfrei zubereiten: Ersetze jede alkoholische Zutat durch eine passende alkoholfreie Alternative (Menge und Schritte anpassen). Die Originalzutat mit Menge steht als Notiz bei der Ersatzzutat („statt 200 ml Rotwein“).",
+    "Please make it alcohol-free: replace every alcoholic ingredient with a suitable alcohol-free alternative (adjust amounts and steps). The original ingredient with its amount goes into the note of the replacement (“instead of 200 ml red wine”).",
+  );
+async function onAlcoholFree(payload, id, user) {
+  const channel = payload.channel.id;
+  const { ts, blocks = [] } = payload.message;
+  const p = loadStore().proposals[id];
+  if (!p || p.status !== "open") return post(channel, L("Dieser Vorschlag ist schon erledigt.", "This proposal has already been decided."), undefined, p?.slack?.thread_ts || ts);
+  await update(channel, ts, payload.message.text, [...blocks.filter((b) => b.type !== "actions"), { type: "context", elements: [{ type: "mrkdwn", text: L(`🍷 <@${user}>: Ich bereite das Rezept alkoholfrei zu – die neue Fassung kommt gleich in diesen Thread.`, `🍷 <@${user}>: I'm making the recipe alcohol-free – the new version follows in this thread.`) }] }]);
+  log(`rz_alcohol_free ${id} von ${user}`);
+  enqueue({ kind: "revise", proposal: id, text: ALCOHOL_FREE_REQUEST(), images: [], channel, ts, thread_ts: p.slack?.thread_ts || ts, user });
+}
+
 // Knöpfe an einem Vorschlag
 async function onAction(payload) {
   if (payload.type === "view_submission" && payload.view?.callback_id === WISH_VIEW) return onWish(payload);
@@ -299,6 +315,7 @@ async function onAction(payload) {
   if (a.action_id.startsWith("rz_plan_")) return onPlanAction(payload, a, user);
   if (a.action_id === "rz_draft_image") return askWish(payload, "draft", a.value, user);
   if (a.action_id === "rz_merge") return onMerge(payload, a.value, user);
+  if (a.action_id === "rz_alcohol_free") return onAlcoholFree(payload, a.value, user);
   if (a.action_id.startsWith("rz_cook_")) return onCook(payload, a, user);
   if (a.action_id.startsWith("rz_missed_")) return onMissed(payload, a, user);
   const { ts, blocks = [] } = payload.message;

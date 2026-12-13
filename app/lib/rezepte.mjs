@@ -651,7 +651,7 @@ export function validate(d, ctx) {
     });
   });
   const known = new Set(ctx.keywords.map((k) => k.name));
-  const newKw = (d.keywords || []).filter((k) => !known.has(k) && !SYSTEM_KW.includes(k));
+  const newKw = (d.keywords || []).filter((k) => !known.has(k) && !SYSTEM_KW.includes(k) && !ALC_KWS.includes(k));
   const maxNew = lang() === "en" ? 5 : 2;
   if (newKw.length > maxNew) errors.push(`Höchstens ${maxNew} neue Schlagwörter, du hast: ${newKw.join(", ")}`);
   if (uniq(newFoods).length) warnings.push(`${L("Neue Lebensmittel", "New foods")}: ${uniq(newFoods).join(", ")}`);
@@ -700,7 +700,9 @@ export async function propose() {
 
   const store = loadStore();
   const kind = job?.kind === "revise" ? "revise" : d.original_id ? "quality" : "import";
-  const keywords = uniq([...d.keywords.filter((k) => !SYSTEM_KW.includes(k)), KW.open]);
+  // Alkohol: Schlagwort setzt das Werkzeug selbst (aus den Zutaten), nie der Agent
+  const alcohol = alcoholIn(d);
+  const keywords = uniq([...d.keywords.filter((k) => !SYSTEM_KW.includes(k) && !ALC_KWS.includes(k)), ...(alcohol.length ? [alcoholKeyword()] : []), KW.open]);
   const payload = toTandoor(d, { name: draftPrefix() + d.name.trim(), keywords, privateRecipe: true });
   // Merkmal ki-bild bleibt erhalten, wenn Entwurf bzw. Original es schon tragen (der Agent selbst vergibt es nie)
   const keepAiKw = (names) => names.includes(AI_KW) && payload.keywords.push({ name: AI_KW });
@@ -791,6 +793,7 @@ export async function propose() {
     }
   }
 
+  p.alcohol = alcohol.slice(0, 10);
   const dif = before ? diff(before, d) : null;
   const msg = proposalMessage(p, d, { kind, warnings, dif });
   if (slackReady() && CHANNEL()) {
@@ -840,6 +843,8 @@ export function proposalMessage(p, d, { kind, warnings = [], dif }) {
   if (dif?.removed) warnings = [L(`${dif.removed} Zutat(en) entfernt – bitte prüfen`, `${dif.removed} ingredient(s) removed – please check`), ...warnings];
   if (kind === "import" && p.duplicates?.length)
     blocks.push({ type: "section", text: { type: "mrkdwn", text: `🔁 *${p.duplicates[0].product ? L("Dasselbe Packungsprodukt gibt es schon", "This packaged product already exists") : L("Gibt es vielleicht schon", "Might already exist")}:* ${p.duplicates.map((x) => link(recipeUrl(x.id), x.name)).join(", ")}\n${L("Mit dem Knopf unten wird daraus ein Verbesserungsvorschlag für das vorhandene Rezept (die alte Fassung wird beim Übernehmen gesichert).", "The button below turns this into an improvement for the existing recipe (the old version is backed up when applied).")}` } });
+  if (p.alcohol?.length)
+    blocks.push({ type: "section", text: { type: "mrkdwn", text: `🍷 *${L("Enthält Alkohol", "Contains alcohol")}:* ${p.alcohol.map(esc).join(", ")}\n${L("Mit dem Knopf unten bereite ich das Rezept alkoholfrei zu: Ich ersetze die Zutaten durch alkoholfreie Alternativen, die Originalzutat steht dann als Notiz dabei. Schlagwort „Alkohol“ ist gesetzt.", "The button below makes the recipe alcohol-free: I replace the ingredients with alcohol-free alternatives, the original ingredient is kept as a note. The keyword “Alcohol” is set.")}` } });
   blocks.push({ type: "context", elements: [{ type: "mrkdwn", text: cut([...warnings.map((w) => `⚠️ ${esc(w)}`), `${draftLink} · ${L("Antworte im Thread, wenn ich etwas ändern soll.", "Reply in the thread if you want me to change something.")}`].join("\n")) }] });
   blocks.push(actions(p));
   return { text: `${{ import: L("Neues Rezept", "New recipe"), quality: L("Vorschlag", "Proposal"), revise: L("Überarbeitet", "Revised") }[kind]}: ${d.name}`, blocks };
@@ -853,12 +858,38 @@ const actions = (p) => ({
     { type: "button", style: "danger", text: { type: "plain_text", text: L("Verwerfen", "Discard") }, action_id: "rz_reject", value: p.id },
     ...(p.kind === "quality" ? [{ type: "button", text: { type: "plain_text", text: L("Nicht bearbeiten", "Leave as is") }, action_id: "rz_skip", value: p.id }] : []),
     { type: "button", text: { type: "plain_text", text: L("🎨 Neues Bild", "🎨 New picture") }, action_id: "rz_draft_image", value: p.id },
+    ...(p.alcohol?.length ? [{ type: "button", text: { type: "plain_text", text: L("🍷 Alkoholfrei zubereiten", "🍷 Make alcohol-free") }, action_id: "rz_alcohol_free", value: p.id }] : []),
     ...(p.kind === "import" && p.duplicates?.length
       ? [{ type: "button", text: { type: "plain_text", text: L(`🔁 Als Verbesserung für „${short(p.duplicates[0].name)}“`, `🔁 As improvement of “${short(p.duplicates[0].name)}”`) }, action_id: "rz_merge", value: `${p.id}:${p.duplicates[0].id}` }]
       : []),
   ],
 });
 const short = (s) => (s.length > 40 ? `${s.slice(0, 39)}…` : s);
+
+// ---------- Alkohol erkennen ----------
+
+export const ALC_KWS = ["Alkohol", "Alcohol"];
+export const alcoholKeyword = () => L("Alkohol", "Alcohol");
+// Wortteile, die in jedem Fall auf Alkohol hinweisen / am Wortende (Rotwein, Weißbier) / als ganzes Wort (Rum, Gin)
+const ALC_CONTAINS = ["whisky", "whiskey", "wodka", "vodka", "likör", "likoer", "liqueur", "amaretto", "cognac", "kognak", "weinbrand", "brandy", "schnaps", "grappa", "kirschwasser", "obstler", "calvados", "tequila", "mezcal", "sherry", "portwein", "madeira", "marsala", "wermut", "vermouth", "aperol", "campari", "baileys", "cointreau", "triplesec", "mirin", "arrak", "absinth", "pastis", "ouzo", "champagner", "champagne", "prosecco", "bourbon", "limoncello", "sambuca", "kahlua", "kahlúa", "jägermeister", "jaegermeister", "pernod", "armagnac", "spirituose", "alkohol", "alcohol"];
+const ALC_ENDS = ["wein", "bier", "sekt", "wine", "beer"];
+const ALC_WORDS = ["rum", "gin", "port", "sake", "raki", "cidre", "cider"];
+const ALC_NOT = ["malzbier"]; // gilt als alkoholfrei
+
+/** Alkoholische Zutaten eines Entwurfs (Namen wie geschrieben). Nur Lebensmittel und Notizen, nicht die Schritttexte. */
+export function alcoholIn(d) {
+  const found = [];
+  for (const s of d?.steps || [])
+    for (const i of s.ingredients || []) {
+      const food = String(i.food || "").trim();
+      const all = `${food} ${i.note || ""}`.toLowerCase();
+      if (!food || /alkoholfrei|alkoholarm|ohne alkohol|entalkoholisiert|alcohol[- ]?free|non[- ]?alcoholic|aroma/.test(all)) continue;
+      const tokens = food.toLowerCase().split(/[^\p{L}]+/u).filter(Boolean);
+      const hit = tokens.some((t) => !ALC_NOT.includes(t) && (ALC_CONTAINS.some((w) => t.includes(w)) || ALC_ENDS.some((w) => t.endsWith(w)) || ALC_WORDS.includes(t)));
+      if (hit && !found.some((f) => f.toLowerCase() === food.toLowerCase())) found.push(food);
+    }
+  return found;
+}
 
 // ---------- Packungsprodukte merken ----------
 
