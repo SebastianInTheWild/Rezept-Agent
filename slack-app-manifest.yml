@@ -61,6 +61,11 @@ features:
       description: Rezepte ohne Bild zeigen, mit Knopf für ein KI-Foto
       usage_hint: "[Anzahl | Name]"
       should_escape: false
+    - command: /naehrwerte-offen
+      url: https://rezepte.hamm.schmalzbauer.work/slack/commands
+      description: Rezepte mit geschätzten Nährwerten zeigen, im Thread Foto der Tabelle antworten
+      usage_hint: "[Anzahl | Name]"
+      should_escape: false
     - command: /bild-neu
       url: https://rezepte.hamm.schmalzbauer.work/slack/commands
       description: Neues KI-Bild mit Google für ein Rezept

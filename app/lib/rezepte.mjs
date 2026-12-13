@@ -240,6 +240,48 @@ export async function recipesWithoutImage(q = "") {
   return { total: list.length, shown_recently: list.length - fresh.length, list: fresh };
 }
 
+// ---------- Rezepte mit geschätzten Nährwerten (Slack „/naehrwerte-offen“) ----------
+
+const NUTRITION_KWS = ["Nährwerte geschätzt", "Nutrition estimated"];
+// store.nutrition_posts[id] = { channel, ts, posted } – die Nachricht, in deren Thread das Foto der Nährwerte kommt
+const NUTRITION_REPEAT = NO_IMAGE_REPEAT;
+
+/** Rezepte mit geschätzten Nährwerten (ohne Entwürfe, ohne Rezepte mit offenem Vorschlag), optional nach Name; mit Suchbegriff auch schon gezeigte */
+export async function recipesWithEstimatedNutrition(q = "") {
+  const posted = loadStore().nutrition_posts || {};
+  const term = q.trim().toLowerCase();
+  const list = (await all("/api/recipe/"))
+    .filter((r) => !isDraft(r.name) && kwNames(r).some((k) => NUTRITION_KWS.includes(k)) && !kwNames(r).includes(KW.open))
+    .filter((r) => !term || r.name.toLowerCase().includes(term))
+    .sort((a, b) => a.name.localeCompare(b.name, "de"))
+    .map((r) => ({ id: r.id, name: r.name, url: recipeUrl(r.id), posted: posted[r.id]?.posted || null }));
+  const fresh = term ? list : list.filter((r) => !r.posted || Date.now() - Date.parse(r.posted) > NUTRITION_REPEAT);
+  return { total: list.length, shown_recently: list.length - fresh.length, list: fresh };
+}
+
+export function nutritionRequestMessage(r) {
+  const text = `🥗 *${L("Nährwerte geschätzt", "Nutrition estimated")}:* ${link(r.url, r.name)}\n${L("Antworte in diesem Thread mit einem Foto der Nährwerttabelle (oder schreib die Werte) – daraus wird ein Verbesserungsvorschlag.", "Reply in this thread with a photo of the nutrition table (or type the values) – this becomes an improvement proposal.")}`;
+  return { text: `${L("Nährwerte geschätzt", "Nutrition estimated")}: ${r.name}`, blocks: [{ type: "section", text: { type: "mrkdwn", text } }] };
+}
+
+/** Postet je Rezept eine eigene Nachricht in den Kanal und merkt sie sich (für die Antwort im Thread). */
+export async function postNutritionRequests(list, channel = CHANNEL()) {
+  const store = loadStore();
+  store.nutrition_posts ||= {};
+  for (const r of list) {
+    const m = nutritionRequestMessage(r);
+    const res = await post(channel, m.text, m.blocks);
+    store.nutrition_posts[r.id] = { channel, ts: res.ts, posted: new Date().toISOString() };
+  }
+  saveStore(store);
+}
+
+/** Rezept zu einer Nachricht aus /naehrwerte-offen (Thread) – oder null */
+export const recipeByNutritionThread = (ts) => {
+  const hit = Object.entries(loadStore().nutrition_posts || {}).find(([, v]) => v.ts === ts);
+  return hit ? Number(hit[0]) : null;
+};
+
 const imageButton = (id, again) => ({
   type: "actions",
   block_id: `rzimg:${id}`,
@@ -591,6 +633,7 @@ export function validate(d, ctx) {
         else if (!(Number(v) >= 0) || Number(v) > (k === "calories" ? 5000 : 500)) errors.push(`nutrition.${k} = ${v} ist unplausibel (pro Portion)`);
       }
   }
+  if (d.product !== undefined && d.product !== null && (typeof d.product !== "object" || Array.isArray(d.product))) errors.push("product muss ein Objekt sein: { name, brand, ean } von der Packung");
   if (!Array.isArray(d.changes) || !d.changes.length) errors.push("changes fehlt (kurze Liste, was du gemacht hast)");
   const units = new Set(ctx.units);
   const foods = new Set(ctx.foods.map((f) => f.toLowerCase()));
@@ -692,10 +735,12 @@ export async function propose() {
     const id = `p${Date.now().toString(36)}`;
     const single = kind === "quality" && (job?.kind === "improve" || singles(store).some((x) => x.id === d.original_id));
     p = store.proposals[id] = { id, kind, draft_id: draft.id, original_id: kind === "quality" ? d.original_id : null, name: d.name.trim(), status: "open", created: new Date().toISOString(), by: job?.user || "agent", ...(single ? { single: true } : {}) };
-    // Gibt es das Rezept schon? Dann im Vorschlag zeigen, mit Knopf „Als Verbesserung für …“
+    if (productKey(d.product)) p.product = { key: productKey(d.product), label: [d.product.brand, d.product.name].filter(Boolean).join(" ").slice(0, 120) };
+    // Gibt es das Rezept schon? Dann im Vorschlag zeigen, mit Knopf „Als Verbesserung für …“ (Packungsprodukt zuerst)
     if (kind === "import") {
-      const dups = await findDuplicates(d.name, draft.id).catch(() => []);
-      if (dups.length) p.duplicates = dups;
+      const same = await recipeForProduct(d.product, store).catch(() => null);
+      const dups = (await findDuplicates(d.name, draft.id).catch(() => [])).filter((x) => x.id !== same?.id);
+      if (same || dups.length) p.duplicates = [...(same ? [same] : []), ...dups].slice(0, 3);
     }
     // Bild: einheitlicher KI-Stil (BILD_EINHEITLICH, Standard an) – neue Rezepte bekommen immer ein KI-Foto.
     // Verbesserungsvorschläge bringen das Bild ebenfalls auf den Stil: Hat das Original schon ein KI-Bild im aktuellen
@@ -794,7 +839,7 @@ export function proposalMessage(p, d, { kind, warnings = [], dif }) {
   if (d.nutrition) blocks.push({ type: "context", elements: [{ type: "mrkdwn", text: `🥗 ${nutritionText(d.nutrition)}` }] });
   if (dif?.removed) warnings = [L(`${dif.removed} Zutat(en) entfernt – bitte prüfen`, `${dif.removed} ingredient(s) removed – please check`), ...warnings];
   if (kind === "import" && p.duplicates?.length)
-    blocks.push({ type: "section", text: { type: "mrkdwn", text: `🔁 *${L("Gibt es vielleicht schon", "Might already exist")}:* ${p.duplicates.map((x) => link(recipeUrl(x.id), x.name)).join(", ")}\n${L("Mit dem Knopf unten wird daraus ein Verbesserungsvorschlag für das vorhandene Rezept (die alte Fassung wird beim Übernehmen gesichert).", "The button below turns this into an improvement for the existing recipe (the old version is backed up when applied).")}` } });
+    blocks.push({ type: "section", text: { type: "mrkdwn", text: `🔁 *${p.duplicates[0].product ? L("Dasselbe Packungsprodukt gibt es schon", "This packaged product already exists") : L("Gibt es vielleicht schon", "Might already exist")}:* ${p.duplicates.map((x) => link(recipeUrl(x.id), x.name)).join(", ")}\n${L("Mit dem Knopf unten wird daraus ein Verbesserungsvorschlag für das vorhandene Rezept (die alte Fassung wird beim Übernehmen gesichert).", "The button below turns this into an improvement for the existing recipe (the old version is backed up when applied).")}` } });
   blocks.push({ type: "context", elements: [{ type: "mrkdwn", text: cut([...warnings.map((w) => `⚠️ ${esc(w)}`), `${draftLink} · ${L("Antworte im Thread, wenn ich etwas ändern soll.", "Reply in the thread if you want me to change something.")}`].join("\n")) }] });
   blocks.push(actions(p));
   return { text: `${{ import: L("Neues Rezept", "New recipe"), quality: L("Vorschlag", "Proposal"), revise: L("Überarbeitet", "Revised") }[kind]}: ${d.name}`, blocks };
@@ -814,6 +859,26 @@ const actions = (p) => ({
   ],
 });
 const short = (s) => (s.length > 40 ? `${s.slice(0, 39)}…` : s);
+
+// ---------- Packungsprodukte merken ----------
+
+/** { name, brand, ean } von der Packung → Schlüssel: EAN (8–14 Ziffern), sonst Hersteller + Produktname. null, wenn zu wenig da ist. */
+export function productKey(pr) {
+  if (!pr || typeof pr !== "object") return null;
+  const ean = String(pr.ean || "").replace(/\s/g, "");
+  if (/^\d{8,14}$/.test(ean)) return `ean:${ean}`;
+  const name = normName(`${pr.brand || ""} ${pr.name || ""}`);
+  return name.length >= 6 ? `name:${name}` : null;
+}
+
+/** Vorhandenes Rezept zum selben Packungsprodukt (aus früheren Importen) oder null */
+export async function recipeForProduct(pr, store = loadStore()) {
+  const key = productKey(pr);
+  const id = key && store.products?.[key];
+  if (!id) return null;
+  const r = await getRecipe(id).catch(() => null);
+  return r && !isDraft(r.name) ? { id: r.id, name: r.name, product: true } : null;
+}
 
 // ---------- Doppelte Rezepte ----------
 
@@ -988,6 +1053,7 @@ export async function applyProposal(id, user) {
     target = orig.id;
     store.checked[target] = updated;
   }
+  if (p.product?.key) (store.products ||= {})[p.product.key] = target; // dasselbe Packungsprodukt später erkennen
   dropImage(p);
   Object.assign(p, { status: "applied", decided_by: user, decided: new Date().toISOString(), recipe_id: target });
   saveStore(store);
