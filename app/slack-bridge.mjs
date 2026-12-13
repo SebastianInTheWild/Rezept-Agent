@@ -72,21 +72,19 @@ async function onEvent(e) {
       if (plan.status !== "open") return post(e.channel, L("Dieser Plan ist schon erledigt. Einen neuen gibt es mit /wochenplan.", "This plan has already been decided. Get a new one with /meal-plan."), undefined, e.thread_ts);
       return enqueue({ kind: "plan-revise", agent: PLAN_AGENT, plan: plan.id, servings: plan.servings, text: plain(text), channel: e.channel, ts: e.ts, thread_ts: e.thread_ts, user: e.user });
     }
+    const images = await saveImages(e);
+    if (!plain(text) && !images.length) return; // z. B. nur ein Emoji oder ein Anhang, der kein Bild ist
+    // Übernommenes Rezept: Ergänzung nach dem Import (z. B. Foto der Nährwerte) wird ein neuer Verbesserungsvorschlag im selben Thread
+    if (p.status === "applied" && p.recipe_id) return enqueue({ kind: "improve", recipe: p.recipe_id, text: plain(text), images, channel: e.channel, ts: e.ts, thread_ts: e.thread_ts, user: e.user });
     if (p.status !== "open") return post(e.channel, L("Dieser Vorschlag ist schon erledigt. Für Neues schick mir einfach einen Link oder ein Foto im Kanal.", "This proposal has already been decided. For something new, just send me a link or a photo in the channel."), undefined, e.thread_ts);
-    return enqueue({ kind: "revise", proposal: p.id, text: plain(text), channel: e.channel, ts: e.ts, thread_ts: e.thread_ts, user: e.user });
+    return enqueue({ kind: "revise", proposal: p.id, text: plain(text), images, channel: e.channel, ts: e.ts, thread_ts: e.thread_ts, user: e.user });
   }
 
   const urls = linksIn(text);
-  const files = (e.files || []).filter((f) => /^image\//.test(f.mimetype || ""));
   // Sprachnachrichten (Slack-Audioclips) und Video-Dateien: Gemini schreibt heraus, was gesagt/gezeigt wird
   const recordings = (e.files || []).filter((f) => /^(audio|video)\//.test(f.mimetype || "") || f.subtype === "slack_audio" || f.subtype === "slack_video");
-  if (!urls.length && !files.length && !recordings.length && !looksLikeRecipe(plain(text))) return post(e.channel, HELP(), undefined, e.ts);
-  const images = [];
-  for (const [n, f] of files.entries()) {
-    const path = join(INBOX, `${e.ts.replace(".", "-")}-${n + 1}.${(f.filetype || "jpg").replace(/[^a-z0-9]/gi, "")}`);
-    writeFileSync(path, await download(f.url_private_download || f.url_private));
-    images.push(path);
-  }
+  if (!urls.length && !(e.files || []).some((f) => /^image\//.test(f.mimetype || "")) && !recordings.length && !looksLikeRecipe(plain(text))) return post(e.channel, HELP(), undefined, e.ts);
+  const images = await saveImages(e);
   const media = [];
   for (const [n, f] of recordings.entries()) {
     // Endung bestimmt den Dateityp für Gemini (m4a, mp4, webm …); Slack nennt Audioclips oft „mp4“/„webm“
@@ -97,6 +95,17 @@ async function onEvent(e) {
     media.push(path);
   }
   enqueue({ kind: "import", urls, images, ...(media.length ? { media } : {}), text: plain(text), channel: e.channel, ts: e.ts, user: e.user });
+}
+
+/** Bilder einer Slack-Nachricht in die Inbox laden (Pfade für den Agenten) */
+async function saveImages(e) {
+  const images = [];
+  for (const [n, f] of (e.files || []).filter((f) => /^image\//.test(f.mimetype || "")).entries()) {
+    const path = join(INBOX, `${e.ts.replace(".", "-")}-${n + 1}.${(f.filetype || "jpg").replace(/[^a-z0-9]/gi, "")}`);
+    writeFileSync(path, await download(f.url_private_download || f.url_private));
+    images.push(path);
+  }
+  return images;
 }
 
 function enqueue(job) {

@@ -141,6 +141,10 @@ async function importJob(agent, log, reason) {
     data.proposal = p;
     data.current_draft = p && simplify(await getRecipe(p.draft_id));
     if (p?.original_id) data.original_id = p.original_id;
+  } else if (job.kind === "improve") {
+    const cur = await getRecipe(job.recipe).catch(() => null);
+    data.current_recipe = cur && simplify(cur);
+    data.original_id = job.recipe;
   } else {
     // Links und Videos so auslesen, wie es der Agent mit fetch-url / fetch-video täte
     data.sources = [];

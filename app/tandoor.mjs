@@ -45,6 +45,12 @@ try {
         extra.current_draft = p && simplify(await getRecipe(p.draft_id));
         if (p?.original_id) extra.original_id = p.original_id;
       }
+      if (job.kind === "improve") {
+        // Ergänzung zu einem schon übernommenen Rezept: das aktuelle Rezept ist die Grundlage, der Entwurf wird eine Verbesserung davon
+        const cur = await getRecipe(job.recipe).catch(() => null);
+        extra.current_recipe = cur && simplify(cur);
+        extra.original_id = job.recipe;
+      }
       out({ job, ...extra, draft_file: DRAFT_FILE() });
       break;
     }

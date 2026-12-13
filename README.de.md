@@ -169,6 +169,8 @@ Instagram blockt Abrufe ohne Anmeldung manchmal. Dann antwortet der Agent im Thr
 
 **Großpackung fotografieren:** Ein Foto von der Rückseite einer Großpackung (Dessert-, Back- oder Soßenpulver) mit Zubereitung und Mengentabelle in den Rezept-Kanal schicken. Der Agent rechnet die kleinste Spalte der Tabelle auf 4 Portionen um (z. B. 800 g für 30 Portionen → 105 g Pulver, 65 ml Wasser, 65 ml Sahne) und legt daraus ein Rezept an. Andere Menge? Im Thread schreiben („für 8 Portionen“).
 
+**Nachträglich ergänzen:** Im Thread unter dem Vorschlag kannst du Änderungen schreiben, auch Fotos anhängen (z. B. die Nährwerttabelle). Solange der Vorschlag offen ist, wird der Entwurf angepasst. Ist er schon übernommen, entsteht im selben Thread ein neuer Verbesserungsvorschlag für das fertige Rezept, den du wieder übernimmst oder verwirfst.
+
 **Text einfügen:** Längerer Text ohne Link (ab etwa 80 Zeichen oder 3 Zeilen), z. B. eine kopierte Bildunterschrift, wird ebenfalls als Rezept angelegt.
 
 ## Zugangsdaten
