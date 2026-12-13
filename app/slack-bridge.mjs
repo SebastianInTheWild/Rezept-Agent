@@ -20,7 +20,7 @@ import { release, versionText, commitUrl } from "./lib/version.mjs";
 import { readChangelog, entriesSince, changelogText } from "./lib/changelog.mjs";
 import { L, locale, recipes as rezepte, cmd, canonicalCommand } from "./lib/i18n.mjs";
 import { planByThread, openPlans, resendPlan, applyPlan, rejectPlan, findByIngredients, servingsDefault, MAX_DAYS } from "./lib/wochenplan.mjs";
-import { REZEPTE, CHANNEL, proposalByThread, applyProposal, rejectProposal, regenerateDraftImage, resendProposal, loadStore, cleanup, stats, statsMessage, pending, perDay, setPerDay, addToday, addSingle, openProposalFor, openProposals, findRecipes, recipesWithoutImage, postWithoutImage, recipesWithEstimatedNutrition, postNutritionRequests, recipeByNutritionThread, generateRecipeImage, noImageMessage, allRecipeIds, resolveRecipe, reconcileAiImages, proposalAsImprovement } from "./lib/rezepte.mjs";
+import { REZEPTE, CHANNEL, proposalByThread, draftMissing, draftGoneText, applyProposal, rejectProposal, regenerateDraftImage, resendProposal, loadStore, cleanup, stats, statsMessage, pending, perDay, setPerDay, addToday, addSingle, openProposalFor, openProposals, findRecipes, recipesWithoutImage, postWithoutImage, recipesWithEstimatedNutrition, postNutritionRequests, recipeByNutritionThread, generateRecipeImage, noImageMessage, allRecipeIds, resolveRecipe, reconcileAiImages, proposalAsImprovement } from "./lib/rezepte.mjs";
 import { answerCook, askCooked, COOK_ID, COOK_DEFAULT } from "./lib/kochen.mjs";
 import { sendDigest, DIGEST_ID, DIGEST_DEFAULT } from "./lib/rueckblick.mjs";
 import { warnTokens, TOKEN_CHECK_ID, TOKEN_CHECK_DEFAULT } from "./lib/status.mjs";
@@ -86,6 +86,7 @@ async function onEvent(e) {
     // Übernommenes Rezept: Ergänzung nach dem Import (z. B. Foto der Nährwerte) wird ein neuer Verbesserungsvorschlag im selben Thread
     if (p.status === "applied" && p.recipe_id) return enqueue({ kind: "improve", recipe: p.recipe_id, text: plain(text), images, channel: e.channel, ts: e.ts, thread_ts: e.thread_ts, user: e.user });
     if (p.status !== "open") return post(e.channel, L("Dieser Vorschlag ist schon erledigt. Für Neues schick mir einfach einen Link oder ein Foto im Kanal.", "This proposal has already been decided. For something new, just send me a link or a photo in the channel."), undefined, e.thread_ts);
+    if (await draftMissing(p.id).catch(() => false)) return post(e.channel, draftGoneText(), undefined, e.thread_ts);
     return enqueue({ kind: "revise", proposal: p.id, text: plain(text), images, channel: e.channel, ts: e.ts, thread_ts: e.thread_ts, user: e.user });
   }
 
@@ -528,13 +529,18 @@ async function resendOpen(c) {
   const items = [...openProposals().map((p) => ({ name: p.name, run: () => resendProposal(p.id) })), ...openPlans().map((p) => ({ name: L("Wochenplan", "Meal plan"), run: () => resendPlan(p.id) }))];
   if (!items.length) return L("✅ Keine offenen Vorschläge – alles entschieden.", "✅ No open proposals – everything decided.");
   const failed = [];
+  const closed = [];
   for (const it of items)
-    await it.run().catch((e) => {
+    await it.run().then((r) => r?.closed && closed.push(esc(it.name))).catch((e) => {
       log(`Neu schicken fehlgeschlagen (${it.name}): ${e.message}`);
       failed.push(`${esc(it.name)} (${esc(e.message.slice(0, 120))})`);
     });
-  const sent = items.length - failed.length;
-  return [L(`🔁 ${sent} von ${items.length} offenen Vorschlägen neu geschickt.`, `🔁 Sent ${sent} of ${items.length} open proposals again.`), ...failed.map((f) => `⚠️ ${f}`)].join("\n");
+  const sent = items.length - failed.length - closed.length;
+  return [
+    L(`🔁 ${sent} von ${items.length} offenen Vorschlägen neu geschickt.`, `🔁 Sent ${sent} of ${items.length} open proposals again.`),
+    ...(closed.length ? [L(`🧹 Geschlossen, weil der Entwurf in Tandoor gelöscht wurde: ${closed.join(", ")}. Mit \`/pruefen-rezept <Name>\` lässt sich das Rezept neu prüfen.`, `🧹 Closed because the draft was deleted in Tandoor: ${closed.join(", ")}. Use \`/check-recipe <name>\` to check the recipe again.`)] : []),
+    ...failed.map((f) => `⚠️ ${f}`),
+  ].join("\n");
 }
 
 const commands = {
