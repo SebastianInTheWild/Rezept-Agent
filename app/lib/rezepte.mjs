@@ -797,10 +797,19 @@ export async function propose() {
   const dif = before ? diff(before, d) : null;
   const msg = proposalMessage(p, d, { kind, warnings, dif });
   if (slackReady() && CHANNEL()) {
-    const thread = kind === "quality" ? (job?.kind === "improve" ? job.thread_ts : undefined) : p.slack?.thread_ts || job?.ts;
+    // Neues Rezept: eigene Nachricht im Kanal (Überschrift = Rezeptname), die den Thread für Änderungswünsche eröffnet –
+    // unter der Nachricht des Absenders steht nur ein Verweis. So bleiben mehrere Links nacheinander übersichtlich.
+    const fresh = kind === "import" && Boolean(job?.ts);
+    const thread = kind === "quality" ? (job?.kind === "improve" ? job.thread_ts : undefined) : fresh ? undefined : p.slack?.thread_ts || job?.ts;
     const channel = p.slack?.channel || job?.channel || CHANNEL();
     const r = await post(channel, msg.text, msg.blocks, thread);
-    p.slack = { channel, thread_ts: thread || r.ts, last_ts: r.ts };
+    // old_ts: Antworten unter der ursprünglichen Nachricht des Absenders gehören weiter zu diesem Vorschlag
+    const oldTs = fresh ? [job.ts] : p.slack?.old_ts;
+    p.slack = { channel, thread_ts: thread || r.ts, last_ts: r.ts, ...(oldTs?.length ? { old_ts: oldTs } : {}) };
+    if (fresh) {
+      const href = await slack("chat.getPermalink", { channel, message_ts: r.ts }).then((x) => x.permalink, () => "");
+      if (href) await post(channel, `${L("Rezept", "Recipe")}: ${d.name.trim()}`, [{ type: "section", text: { type: "mrkdwn", text: `📥 *${esc(d.name.trim())}* → ${link(href, L("zum Vorschlag", "to the proposal"))}` } }], job.thread_ts || job.ts).catch(() => {});
+    }
   } else warnings.push(L("Slack nicht eingerichtet – Vorschlag nur in Tandoor", "Slack not set up – proposal only in Tandoor"));
   // Bildbeschreibung merken – für „🎨 Neues Bild“ am Vorschlag; Änderungen und Hinweise – für „/offen neu“
   store.proposals[p.id] = {

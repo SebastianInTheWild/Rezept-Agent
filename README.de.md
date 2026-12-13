@@ -174,6 +174,8 @@ Instagram blockt Abrufe ohne Anmeldung manchmal. Dann antwortet der Agent im Thr
 
 **Alkohol:** Enthält ein Rezept Alkohol (Wein, Bier, Rum, Likör …), bekommt es das Schlagwort „Alkohol“, und der Vorschlag zeigt den Knopf **🍷 Alkoholfrei zubereiten**. Der Agent ersetzt die Zutaten dann durch alkoholfreie Alternativen und schreibt die Originalzutat als Notiz dazu („statt 200 ml Rotwein“). Du kannst die Überarbeitung wie jede andere im Thread weiter anpassen.
 
+**Ein Thread je Rezept:** Zu jedem neuen Rezept postet der Agent den Vorschlag als eigene Nachricht im Kanal; der Rezeptname steht in der Überschrift, und im Thread darunter läuft alles weitere (Änderungswünsche, Fotos, Überarbeitungen). Unter deiner eigenen Nachricht (Link, Foto …) steht nur ein Verweis auf den Vorschlag.
+
 **Text einfügen:** Längerer Text ohne Link (ab etwa 80 Zeichen oder 3 Zeilen), z. B. eine kopierte Bildunterschrift, wird ebenfalls als Rezept angelegt.
 
 ## Zugangsdaten
